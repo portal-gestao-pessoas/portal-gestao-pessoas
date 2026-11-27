@@ -442,5 +442,5 @@
     return { versao: ds.versao, geradoEm: ds.geradoEm, referencia: ds.referencia, cobertura: ds.cobertura, perguntas: ds.perguntas, setores: [...set], config: cfg, pessoas, npsAgregado, npsAgregadoN: npsResp.length, issues: [] };
   }
 
-  return { VERSION, build, recorte, identificar, ETAPAS, CONCEITOS, norm, normNome, isoDate, addDays, titleCase, motivoDeslCategoria, setXLSX: x => { XL = x; } };
+  return { VERSION, canonSetor: extra => makeCanon(SETOR_ALIAS, extra), build, recorte, identificar, ETAPAS, CONCEITOS, norm, normNome, isoDate, addDays, titleCase, motivoDeslCategoria, setXLSX: x => { XL = x; } };
 });

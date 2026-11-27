@@ -28,6 +28,8 @@ S.api = {
   gravarMeta: async info => ok(await sb.from('meta').upsert({ id: 1, info })),
   lerConfig: async () => { const r = ok(await sb.from('config').select('*').eq('id', 1).maybeSingle()); return r ? { empresa: r.empresa, confid: r.confid || {}, aliasesSetor: r.aliases_setor, aliasesGestor: r.aliases_gestor } : null; },
   gravarConfig: async c => ok(await sb.from('config').upsert({ id: 1, empresa: c.empresa, confid: c.confid || {}, aliases_setor: c.aliasesSetor || null, aliases_gestor: c.aliasesGestor || null })),
+  lerIndicadores: async () => { const r = ok(await sb.from('indicadores').select('dados').eq('id', 1).maybeSingle()); return r ? r.dados : null; },
+  gravarIndicadores: async (d, por) => ok(await sb.from('indicadores').upsert({ id: 1, dados: d, por, atualizado_em: new Date().toISOString() })),
   // ---- recortes por gestor ----
   lerRecorte: async uid => { const r = ok(await sb.from('recortes').select('dados, setores').eq('user_id', uid).maybeSingle()); return r ? r.dados : null; },
   gravarRecorte: async (uid, setores, dados) => ok(await sb.from('recortes').upsert({ user_id: uid, setores, dados, atualizado_em: new Date().toISOString() })),

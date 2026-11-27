@@ -87,7 +87,7 @@ S.pages.importar = {
     const m = S.meta || {};
     v.innerHTML = `<div class="card"><h3>Base atual</h3><p class="small" style="margin:0">Última atualização: <b>${m.atualizadoEm ? new Date(m.atualizadoEm).toLocaleString('pt-BR') : '—'}</b>${m.por ? ' por ' + esc(m.por) : ''}. Fontes: ${(m.fontes || []).map(f => esc(f.arquivo)).join(', ') || '—'}.</p></div>
       <label class="drop" id="drop" for="fileIn"><svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="#1E5AA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <p style="margin:8px 0 4px"><b>Arraste as planilhas aqui ou clique para selecionar</b></p><p class="small muted" style="margin:0">Envie juntas: a(s) planilha(s) de Período de Experiência (um arquivo por ano) e a planilha de Acompanhamento das Avaliações. A atualização substitui a base inteira. Os arquivos são lidos no seu navegador; só os dados tratados vão para o banco.</p>
+        <p style="margin:8px 0 4px"><b>Arraste as planilhas aqui ou clique para selecionar</b></p><p class="small muted" style="margin:0"><b>Colaboradores:</b> envie juntas a(s) planilha(s) de Período de Experiência (um arquivo por ano) e a de Acompanhamento das Avaliações — substitui a base inteira. <b>Indicadores de RH:</b> a planilha-modelo de indicadores pode ser enviada sozinha. Os arquivos são lidos no seu navegador; só os dados tratados vão para o banco.</p>
         <input type="file" id="fileIn" accept=".xlsx,.xlsm,.xls" multiple hidden></label>
       <div id="prev"></div>
       ${card('Histórico de importações', '<div id="hist" class="small muted">Carregando…</div>')}`;
@@ -103,16 +103,21 @@ S.prepImport = async files => {
   const prev = $('#prev'); if (!files.length) return;
   prev.innerHTML = '<div class="card"><div class="row"><div class="spinner" style="width:22px;height:22px;border-width:3px"></div> Lendo planilhas…</div></div>';
   try {
-    const wbs = [];
-    for (const f of files) { const buf = await f.arrayBuffer(); wbs.push({ nome: f.name, modificado: f.lastModified ? new Date(f.lastModified).toISOString() : null, wb: XLSX.read(buf, { cellDates: true }) }); }
+    const todos = [];
+    for (const f of files) { const buf = await f.arrayBuffer(); todos.push({ nome: f.name, modificado: f.lastModified ? new Date(f.lastModified).toISOString() : null, wb: XLSX.read(buf, { cellDates: true }) }); }
+    const indFiles = todos.filter(f => PGPInd.identificar(f.wb)); const wbs = todos.filter(f => !PGPInd.identificar(f.wb));
     const cfg = S.cfg || {};
+    prev.innerHTML = '<div id="prevInd"></div><div id="prevBase"></div>';
+    if (indFiles.length) S.prevIndicadores(indFiles[indFiles.length - 1], cfg);
+    if (!wbs.length) return;
+    const prevBase = $('#prevBase');
     const ds = PGPParser.build(wbs, { XLSX, aliasesSetor: cfg.aliasesSetor, aliasesGestor: cfg.aliasesGestor });
     const tipos = new Set(ds.fontes.map(f => f.tipo));
     const faltam = [!tipos.has('experiencia') && 'Período de Experiência', !tipos.has('integracao') && 'Acompanhamento das Avaliações'].filter(Boolean);
     const cur = S.dsFull || S.ds; const e1 = S.exp(ds.pessoas), e0 = cur ? S.exp(cur.pessoas) : null;
     const row = (l, a, b) => `<tr><td>${l}</td><td class="n">${a == null ? '—' : fmtN(a)}</td><td class="n"><b>${fmtN(b)}</b></td></tr>`;
     const arqErr = ds.issues.filter(i => i.tipo === 'arquivo');
-    prev.innerHTML = `<div class="card"><h3>Prévia da atualização</h3>
+    prevBase.innerHTML = `<div class="card"><h3>Prévia da atualização — planilhas de colaboradores</h3>
       ${faltam.length ? `<div class="ins bad card" style="box-shadow:none"><b>Atenção:</b> não foi enviada a planilha de ${faltam.join(' e ')}. Se publicar assim, esses dados deixarão de aparecer no portal.</div>` : ''}
       ${arqErr.length ? `<div class="ins warn card" style="box-shadow:none">${arqErr.map(i => esc(i.fonte + ': ' + i.descricao)).join('<br>')}</div>` : ''}
       <div class="tbl-wrap"><table><thead><tr><th>Arquivo</th><th>Tipo</th><th class="n">Registros</th></tr></thead><tbody>${ds.fontes.map(f => `<tr><td>${esc(f.arquivo)}</td><td>${f.tipo === 'experiencia' ? 'Período de Experiência ' + (f.ano || '') : 'Acompanhamento das Avaliações'}</td><td class="n">${fmtN(f.registros)}</td></tr>`).join('')}</tbody></table></div>
@@ -120,7 +125,7 @@ S.prepImport = async files => {
         ${row('Pessoas distintas', cur && cur.pessoas.length, ds.pessoas.length)}${row('Aprovados', e0 && e0.apr, e1.apr)}${row('Reprovados', e0 && e0.rep, e1.rep)}${row('Em andamento', e0 && e0.and, e1.and)}${row('Com acompanhamento de integração', cur && cur.pessoas.filter(p => p.integ).length, ds.pessoas.filter(p => p.integ).length)}${row('Pontos para conferência', cur && cur.issues && cur.issues.length, ds.issues.length)}
       </tbody></table></div>
       <div class="row"><button class="btn primary" id="pub"${!ds.pessoas.length ? ' disabled' : ''}>Publicar atualização</button><button class="btn" id="cancel">Cancelar</button><span class="small muted">Os recortes dos gestores são atualizados automaticamente.</span></div></div>`;
-    $('#cancel').onclick = () => { prev.innerHTML = ''; };
+    $('#cancel').onclick = () => { prevBase.innerHTML = ''; };
     $('#pub').onclick = async () => {
       const b = $('#pub'); b.disabled = true; b.textContent = 'Publicando…';
       try { await S.publicarBase(ds); toast('Base atualizada e indicadores recalculados.'); S.render(); }
@@ -144,8 +149,27 @@ S.publicarBase = async ds => {
 S.gerarRecorte = async (uid, setores) => {
   const cfg = S.cfg || {};
   const r = PGPParser.recorte(S.dsFull, setores, cfg.confid || {});
-  r.benchmark = S.calcBench(S.dsFull.pessoas); r.empresa = cfg.empresa || null; r.atualizadoEm = (S.meta && S.meta.atualizadoEm) || new Date().toISOString();
+  r.benchmark = S.calcBench(S.dsFull.pessoas); r.empresa = cfg.empresa || null; r.indicadores = PGPInd.recorte(S.ind, setores); r.atualizadoEm = (S.meta && S.meta.atualizadoEm) || new Date().toISOString();
   await S.api.gravarRecorte(uid, setores, r);
+};
+S.prevIndicadores = (f, cfg) => {
+  const el = $('#prevInd');
+  try {
+    const ind = PGPInd.ler(f.wb, f.nome, XLSX, cfg.aliasesSetor);
+    const n = (k) => (ind[k] || []).length;
+    el.innerHTML = `<div class="card"><h3>Prévia — planilha de indicadores</h3><p class="small" style="margin:0"><b>${esc(f.nome)}</b> · ${ind.meses.length} meses (${ind.meses.length ? fmtM(ind.meses[0]) + ' a ' + fmtM(ind.meses[ind.meses.length - 1]) : '—'})</p>
+      <div class="tbl-wrap"><table><thead><tr><th>Aba</th><th class="n">Linhas lidas</th></tr></thead><tbody>${[['Quadro mensal (turnover)', 'mensal'], ['Desligamentos por tipo', 'tipo'], ['Desligamentos por setor', 'setor'], ['Quadro por setor (opcional)', 'quadroSetor'], ['Promoções', 'promo'], ['Quadro legal (PCD/aprendiz)', 'legal'], ['Vagas', 'vagas']].map(([l, k]) => `<tr><td>${l}</td><td class="n">${n(k)}</td></tr>`).join('')}</tbody></table></div>
+      ${ind.issues.length ? `<details class="small"><summary><b>${ind.issues.length} ponto(s) para conferência</b> — não impedem a publicação</summary><ul>${ind.issues.map(i => `<li>${esc(i.descricao)}</li>`).join('')}</ul></details>` : '<p class="small">Nenhuma inconsistência encontrada.</p>'}
+      <div class="row"><button class="btn primary" id="pubInd"${ind.mensal.length ? '' : ' disabled'}>Publicar indicadores</button><span class="small muted">Substitui só os indicadores; a base de colaboradores não é alterada. Os recortes dos gestores são atualizados.</span></div></div>`;
+    $('#pubInd').onclick = async () => {
+      const b = $('#pubInd'); b.disabled = true; b.textContent = 'Publicando…';
+      try {
+        await S.api.gravarIndicadores(ind, (S.me && S.me.name) || ''); S.ind = ind;
+        try { await S.api.registrarImportacao({ por: (S.me && S.me.name) || '', arquivos: [f.nome + ' (indicadores)'], pessoas: null }); } catch (e) { }
+        await S.republicarRecortes(); S.buildNav(); toast('Indicadores publicados.'); if (location.hash !== '#indicadores') location.hash = 'indicadores'; else S.render();
+      } catch (e) { console.error(e); b.disabled = false; b.textContent = 'Publicar indicadores'; toast('Não foi possível publicar: ' + (e.message || e)); }
+    };
+  } catch (e) { console.error(e); el.innerHTML = `<div class="card ins bad"><b>Não foi possível ler a planilha de indicadores.</b><p class="small">${esc(e.message || e)}</p></div>`; }
 };
 S.republicarRecortes = async () => {
   if (!S.dsFull) return;

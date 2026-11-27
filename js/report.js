@@ -28,8 +28,8 @@ class Rpt {
       d.setTextColor(...INK); d.setFontSize(8.5);
       const lines = d.splitTextToSize(L1('Escopo: ' + this.escopo), this.W - 2 * this.m);
       d.text(lines, this.m, this.y); this.y += lines.length * 3.8 + 1;
-      const c = S.ds.cobertura || {};
-      const cov = d.splitTextToSize(L1(`Período dos dados — Experiência: admissões ${fmtD(c.experiencia && c.experiencia[0])} a ${fmtD(c.experiencia && c.experiencia[1])}; Integração: ${fmtD(c.avaliacoes && c.avaliacoes[0])} a ${fmtD(c.avaliacoes && c.avaliacoes[1])}. Base atualizada em ${S.meta && S.meta.atualizadoEm ? new Date(S.meta.atualizadoEm).toLocaleDateString('pt-BR') : fmtD((S.ds.geradoEm || '').slice(0, 10))}.`), this.W - 2 * this.m);
+      const c = (S.ds && S.ds.cobertura) || {};
+      const cov = d.splitTextToSize(L1(`Período dos dados — Experiência: admissões ${fmtD(c.experiencia && c.experiencia[0])} a ${fmtD(c.experiencia && c.experiencia[1])}; Integração: ${fmtD(c.avaliacoes && c.avaliacoes[0])} a ${fmtD(c.avaliacoes && c.avaliacoes[1])}. Base atualizada em ${S.meta && S.meta.atualizadoEm ? new Date(S.meta.atualizadoEm).toLocaleDateString('pt-BR') : fmtD(((S.ds && S.ds.geradoEm) || '').slice(0, 10))}.`), this.W - 2 * this.m);
       d.setTextColor(...GRAY); d.text(cov, this.m, this.y); this.y += cov.length * 3.8 + 3;
     } else {
       d.setFontSize(9); d.text(L1(this.empresa + ' · ' + this.titulo), this.m, 9); this.y = 22;

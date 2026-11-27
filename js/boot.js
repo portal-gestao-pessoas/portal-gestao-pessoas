@@ -11,6 +11,7 @@ const IC = {
   nps: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   setores: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   colaborador: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4.5 4.5-6.5 8-6.5s6.5 2 8 6.5"/>',
+  indicadores: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
   insights: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
   qualidade: '<path d="M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7z"/><path d="M9 12l2 2 4-4"/>',
   importar: '<path d="M12 15V3m0 0L8 7m4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
@@ -18,11 +19,11 @@ const IC = {
 };
 const NAV = [
   ['Acompanhamento', [['inicio', 'Visão geral'], ['experiencia', 'Período de experiência'], ['avaliacoes', 'Avaliações'], ['feedbacks', 'Feedbacks iniciais'], ['nps', 'Pesquisa de integração']]],
-  ['Análises', [['setores', 'Análise por setor'], ['colaborador', 'Colaborador'], ['insights', 'Insights de gestão']]],
+  ['Análises', [['setores', 'Análise por setor'], ['colaborador', 'Colaborador'], ['indicadores', 'Indicadores de RH'], ['insights', 'Insights de gestão']]],
   ['Administração', [['qualidade', 'Qualidade dos dados'], ['importar', 'Importar planilhas'], ['acessos', 'Usuários e acessos']]]
 ];
 const icon = k => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
-const permitido = k => { const p = S.pages[k]; if (!p) return false; if (p.rh && S.perfil !== 'rh') return false; if (!S.ds && k !== 'importar') return false; return true; };
+const permitido = k => { const p = S.pages[k]; if (!p) return false; if (p.rh && S.perfil !== 'rh') return false; if (!S.ds && k !== 'importar' && !(k === 'indicadores' && S.ind)) return false; return true; };
 S.buildNav = () => {
   $('#nav').innerHTML = NAV.map(([g, items]) => { const its = items.filter(([k]) => permitido(k)); return its.length ? `<div class="grp">${esc(g)}</div>` + its.map(([k, l]) => `<a href="#${k}" data-r="${k}" title="${esc(l)}">${icon(k)}<span>${esc(l)}</span></a>`).join('') : ''; }).join('');
   const upd = (S.meta && S.meta.atualizadoEm) || (S.ds && S.ds.atualizadoEm);
@@ -97,11 +98,12 @@ async function iniciar() {
     if (S.perfil === 'rh') {
       S.cfg = (await S.withTimeout(S.api.lerConfig(), 15000)) || { empresa: 'Empresa', confid: {} };
       S.ds = await S.withTimeout(S.api.lerBase(), 30000); S.dsFull = S.ds;
-      if (!S.ds) location.hash = 'importar';
+      try { S.ind = await S.withTimeout(S.api.lerIndicadores(), 30000); } catch (e) { console.warn('indicadores', e); S.ind = null; }
+      if (!S.ds && !S.ind) location.hash = 'importar';
     } else {
       S.ds = await S.withTimeout(S.api.lerRecorte(u.id), 30000);
       if (!S.ds) { gate('Seus dados ainda estão sendo preparados', `<p>Seu acesso de gestor foi liberado, mas o recorte do setor ainda não foi gerado. Peça à Gestão de Pessoas para salvar seu acesso novamente.</p><div class="row">${sairBtn}</div>`); $('#sair').onclick = () => S.api.sair().then(() => telaLogin()); return; }
-      S.cfg = { empresa: S.ds.empresa };
+      S.cfg = { empresa: S.ds.empresa }; S.ind = S.ds.indicadores || null;
       if (!S.meta) S.meta = { atualizadoEm: S.ds.atualizadoEm };
     }
   } catch (e) { console.error(e); gate('Não foi possível carregar os dados', `<p>${esc(e.message || e)}</p><p class="small">Verifique a conexão e abra o portal novamente.</p>`); return; }

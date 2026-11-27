@@ -72,6 +72,14 @@ create table if not exists public.acessos (
 );
 create index if not exists acessos_t on public.acessos (t desc);
 
+-- indicadores mensais de RH (turnover, desligamentos, promoções, quadro legal, vagas) — somente Gestão de Pessoas;
+-- o recorte de cada gestor vai dentro de recortes.dados.indicadores
+create table if not exists public.indicadores (
+  id int primary key default 1 check (id = 1),
+  dados jsonb not null, por text,
+  atualizado_em timestamptz not null default now()
+);
+
 -- ---------- Row Level Security ----------
 alter table public.perfis enable row level security;
 alter table public.base_rh enable row level security;
@@ -80,6 +88,7 @@ alter table public.meta enable row level security;
 alter table public.config enable row level security;
 alter table public.importacoes enable row level security;
 alter table public.acessos enable row level security;
+alter table public.indicadores enable row level security;
 
 drop policy if exists perfis_ler on public.perfis;
 create policy perfis_ler on public.perfis for select to authenticated using (user_id = auth.uid() or public.is_rh());
@@ -106,6 +115,8 @@ create policy config_rh on public.config for all to authenticated using (public.
 drop policy if exists importacoes_rh on public.importacoes;
 create policy importacoes_rh on public.importacoes for all to authenticated using (public.is_rh()) with check (public.is_rh());
 
+drop policy if exists indicadores_rh on public.indicadores;
+create policy indicadores_rh on public.indicadores for all to authenticated using (public.is_rh()) with check (public.is_rh());
 drop policy if exists acessos_inserir on public.acessos;
 create policy acessos_inserir on public.acessos for insert to authenticated with check (user_id = auth.uid());
 drop policy if exists acessos_rh on public.acessos;

@@ -80,6 +80,17 @@ create table if not exists public.indicadores (
   atualizado_em timestamptz not null default now()
 );
 
+-- faltas: colaboradores com falta por setor/mês e dias de ausência por mês
+create table if not exists public.faltas_setor (
+  mes text not null check (mes ~ '^\d{4}-\d{2}$'), setor text not null,
+  pessoas int not null default 0 check (pessoas >= 0), por text,
+  atualizado_em timestamptz not null default now(), primary key (mes, setor)
+);
+create table if not exists public.faltas_mes (
+  mes text primary key check (mes ~ '^\d{4}-\d{2}$'), dias_ausencia int check (dias_ausencia >= 0),
+  obs text, por text, atualizado_em timestamptz not null default now()
+);
+
 -- ---------- Row Level Security ----------
 alter table public.perfis enable row level security;
 alter table public.base_rh enable row level security;
@@ -89,6 +100,8 @@ alter table public.config enable row level security;
 alter table public.importacoes enable row level security;
 alter table public.acessos enable row level security;
 alter table public.indicadores enable row level security;
+alter table public.faltas_setor enable row level security;
+alter table public.faltas_mes enable row level security;
 
 drop policy if exists perfis_ler on public.perfis;
 create policy perfis_ler on public.perfis for select to authenticated using (user_id = auth.uid() or public.is_rh());
@@ -117,6 +130,15 @@ create policy importacoes_rh on public.importacoes for all to authenticated usin
 
 drop policy if exists indicadores_rh on public.indicadores;
 create policy indicadores_rh on public.indicadores for all to authenticated using (public.is_rh()) with check (public.is_rh());
+drop policy if exists faltas_setor_rh on public.faltas_setor;
+create policy faltas_setor_rh on public.faltas_setor for all to authenticated using (public.is_rh()) with check (public.is_rh());
+-- gestor lê só os próprios setores ("PREPARAÇÃO" vale para PREPARAÇÃO/URDIDEIRA e /RECOBRIDEIRA)
+drop policy if exists faltas_setor_gestor on public.faltas_setor;
+create policy faltas_setor_gestor on public.faltas_setor for select to authenticated using (
+  exists (select 1 from public.perfis p where p.user_id = auth.uid() and p.papel = 'gestor' and p.ativo
+          and (faltas_setor.setor = any (p.setores) or exists (select 1 from unnest(p.setores) g where g like faltas_setor.setor || '/%'))));
+drop policy if exists faltas_mes_rh on public.faltas_mes;
+create policy faltas_mes_rh on public.faltas_mes for all to authenticated using (public.is_rh()) with check (public.is_rh());
 drop policy if exists acessos_inserir on public.acessos;
 create policy acessos_inserir on public.acessos for insert to authenticated with check (user_id = auth.uid());
 drop policy if exists acessos_rh on public.acessos;

@@ -30,6 +30,9 @@ S.api = {
   gravarConfig: async c => ok(await sb.from('config').upsert({ id: 1, empresa: c.empresa, confid: c.confid || {}, aliases_setor: c.aliasesSetor || null, aliases_gestor: c.aliasesGestor || null })),
   lerIndicadores: async () => { const r = ok(await sb.from('indicadores').select('dados').eq('id', 1).maybeSingle()); return r ? r.dados : null; },
   gravarIndicadores: async (d, por) => ok(await sb.from('indicadores').upsert({ id: 1, dados: d, por, atualizado_em: new Date().toISOString() })),
+  lerFaltas: async () => { const s = ok(await sb.from('faltas_setor').select('mes, setor, pessoas, por, atualizado_em')); let m = []; try { m = ok(await sb.from('faltas_mes').select('mes, dias_ausencia, obs, por, atualizado_em')); } catch (e) { m = []; } return { setor: s || [], mes: m || [] }; },
+  gravarFaltasSetor: async rows => ok(await sb.from('faltas_setor').upsert(rows, { onConflict: 'mes,setor' })),
+  gravarFaltasMes: async rows => ok(await sb.from('faltas_mes').upsert(rows, { onConflict: 'mes' })),
   // ---- recortes por gestor ----
   lerRecorte: async uid => { const r = ok(await sb.from('recortes').select('dados, setores').eq('user_id', uid).maybeSingle()); return r ? r.dados : null; },
   gravarRecorte: async (uid, setores, dados) => ok(await sb.from('recortes').upsert({ user_id: uid, setores, dados, atualizado_em: new Date().toISOString() })),

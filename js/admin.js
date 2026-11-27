@@ -156,15 +156,20 @@ S.prevIndicadores = (f, cfg) => {
   const el = $('#prevInd');
   try {
     const ind = PGPInd.ler(f.wb, f.nome, XLSX, cfg.aliasesSetor);
+    const fl = S.lerFaltasPlanilha(f.wb, XLSX, cfg.aliasesSetor);
     const n = (k) => (ind[k] || []).length;
     el.innerHTML = `<div class="card"><h3>Prévia — planilha de indicadores</h3><p class="small" style="margin:0"><b>${esc(f.nome)}</b> · ${ind.meses.length} meses (${ind.meses.length ? fmtM(ind.meses[0]) + ' a ' + fmtM(ind.meses[ind.meses.length - 1]) : '—'})</p>
-      <div class="tbl-wrap"><table><thead><tr><th>Aba</th><th class="n">Linhas lidas</th></tr></thead><tbody>${[['Quadro mensal (turnover)', 'mensal'], ['Desligamentos por tipo', 'tipo'], ['Desligamentos por setor', 'setor'], ['Quadro por setor (opcional)', 'quadroSetor'], ['Promoções', 'promo'], ['Quadro legal (PCD/aprendiz)', 'legal'], ['Vagas', 'vagas']].map(([l, k]) => `<tr><td>${l}</td><td class="n">${n(k)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Aba</th><th class="n">Linhas lidas</th></tr></thead><tbody>${[['Quadro mensal (turnover)', 'mensal'], ['Desligamentos por tipo', 'tipo'], ['Desligamentos por setor', 'setor'], ['Quadro por setor (opcional)', 'quadroSetor'], ['Promoções', 'promo'], ['Quadro legal (PCD/aprendiz)', 'legal'], ['Vagas', 'vagas']].map(([l, k]) => `<tr><td>${l}</td><td class="n">${n(k)}</td></tr>`).join('')}<tr><td>Faltas por setor</td><td class="n">${fl.setor.length}</td></tr><tr><td>Dias de ausência</td><td class="n">${fl.mes.length}</td></tr></tbody></table></div>
       ${ind.issues.length ? `<details class="small"><summary><b>${ind.issues.length} ponto(s) para conferência</b> — não impedem a publicação</summary><ul>${ind.issues.map(i => `<li>${esc(i.descricao)}</li>`).join('')}</ul></details>` : '<p class="small">Nenhuma inconsistência encontrada.</p>'}
-      <div class="row"><button class="btn primary" id="pubInd"${ind.mensal.length ? '' : ' disabled'}>Publicar indicadores</button><span class="small muted">Substitui só os indicadores; a base de colaboradores não é alterada. Os recortes dos gestores são atualizados.</span></div></div>`;
+      <div class="row"><button class="btn primary" id="pubInd"${ind.mensal.length ? '' : ' disabled'}>Publicar indicadores</button><span class="small muted">Substitui só os indicadores; a base de colaboradores não é alterada. Faltas: os meses presentes na planilha substituem os lançados no portal. Os recortes dos gestores são atualizados.</span></div></div>`;
     $('#pubInd').onclick = async () => {
       const b = $('#pubInd'); b.disabled = true; b.textContent = 'Publicando…';
       try {
         await S.api.gravarIndicadores(ind, (S.me && S.me.name) || ''); S.ind = ind;
+        const por = (S.me && S.me.name) || '';
+        if (fl.setor.length) await S.api.gravarFaltasSetor(fl.setor.map(o => ({ ...o, por, atualizado_em: new Date().toISOString() })));
+        if (fl.mes.length) await S.api.gravarFaltasMes(fl.mes.map(o => ({ ...o, por, atualizado_em: new Date().toISOString() })));
+        if (fl.setor.length || fl.mes.length) await S.carregarFaltas();
         try { await S.api.registrarImportacao({ por: (S.me && S.me.name) || '', arquivos: [f.nome + ' (indicadores)'], pessoas: null }); } catch (e) { }
         await S.republicarRecortes(); S.buildNav(); toast('Indicadores publicados.'); if (location.hash !== '#indicadores') location.hash = 'indicadores'; else S.render();
       } catch (e) { console.error(e); b.disabled = false; b.textContent = 'Publicar indicadores'; toast('Não foi possível publicar: ' + (e.message || e)); }

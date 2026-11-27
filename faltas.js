@@ -27,7 +27,7 @@ S.faltasCalc = (F, ref, setorSel) => {
 };
 
 S.pages.faltas = {
-  title: 'Faltas', sub: 'Colaboradores com falta por setor e dias de ausência', filtros: false, report: 'faltas',
+  title: 'Faltas injustificadas', sub: 'Quantidade de colaboradores que faltaram por setor e dias de ausência', filtros: false, report: 'faltas',
   render(v) {
     const F = S.faltas || { setor: [], mes: [] }; const rh = S.perfil === 'rh';
     const ms = meses(F);
@@ -38,32 +38,32 @@ S.pages.faltas = {
     const ctl = `<div class="card"><div class="row">${ms.length ? `<div class="f"><label for="fRef">Mês de referência</label><select id="fRef" class="inp" style="width:170px">${ms.slice().reverse().map(m => `<option value="${m}"${m === ref ? ' selected' : ''}>${fmtM(m)}</option>`).join('')}</select></div>` : ''}
       ${setores.length > 1 ? `<div class="f"><label for="fSet">Setor</label><select id="fSet" class="inp" style="width:300px"><option value="">${rh ? 'Todos os setores' : 'Todos os meus setores'}</option>${setores.map(s => `<option${s === S.faltasSetor ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></div>` : ''}
       ${rh ? `<button class="btn primary" id="fLancar" style="margin-left:auto">${S.faltasForm ? 'Fechar lançamento' : 'Lançar faltas do mês'}</button>` : ''}</div>
-      <p class="small muted" style="margin:6px 0 0"><b>Colaboradores com falta</b> = quantas pessoas do setor faltaram no mês. <b>Dias de ausência</b> = total de dias faltados no mês, na empresa.${rh ? '' : ' Você vê apenas o(s) seu(s) setor(es).'}</p></div>`;
+      <p class="small muted" style="margin:6px 0 0"><b>Colaboradores que faltaram</b> = quantidade de colaboradores do setor que tiveram falta injustificada no mês (cada pessoa conta uma vez no mês, mesmo que tenha faltado mais de um dia). <b>Dias de ausência</b> = total de ausências (dias) no mês, na empresa.${rh ? '' : ' Você vê apenas o(s) seu(s) setor(es).'}</p></div>`;
     if (!ref) { v.innerHTML = ctl + '<div id="fForm"></div><div class="empty">Nenhuma falta lançada ainda. Use "Lançar faltas do mês" ou importe a planilha-modelo com a aba FALTAS.</div>'; bind(); if (S.faltasForm) formulario($('#fForm')); return; }
     const C = S.faltasCalc(F, ref, S.faltasSetor);
     const varP = C.pessoasPrev == null ? '' : `${C.pessoasMes > C.pessoasPrev ? '▲' : C.pessoasMes < C.pessoasPrev ? '▼' : '='} ${Math.abs(C.pessoasMes - C.pessoasPrev)} vs. ${fmtM(C.prev)}`;
     const rank = [...by(C.L.filter(o => o.mes.slice(0, 4) === C.ano && o.mes <= ref), o => o.setor).entries()].map(([l, a]) => ({ l, v: soma(a, o => o.pessoas) })).filter(r => r.v).sort((a, b) => b.v - a.v);
     const totRank = soma(rank, r => r.v);
     v.innerHTML = ctl + `<div id="fForm"></div>
-      <div class="lead"><div><h2>${fmtN(C.pessoasMes)} colaborador${C.pessoasMes === 1 ? '' : 'es'} com falta em ${fmtM(ref)}${S.faltasSetor ? ' — ' + esc(S.faltasSetor) : ''}</h2><p>${C.dias != null && rh && !S.faltasSetor ? `${fmtN(C.dias)} dias de ausência no mês, em média ${(C.dias / (C.pessoasMes || 1)).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dias por colaborador que faltou. ` : ''}${varP}</p></div>
-        <div class="lead-figs"><div><div class="big">${fmtN(C.pessoasAno)}</div><div class="bigl">colaboradores com falta em ${C.ano} (soma dos meses)</div></div>${rh && !S.faltasSetor ? `<div><div class="big">${fmtN(C.diasAno)}</div><div class="bigl">dias de ausência em ${C.ano}</div></div>` : ''}</div></div>
+      <div class="lead"><div><h2>${fmtN(C.pessoasMes)} ${C.pessoasMes === 1 ? 'colaborador faltou' : 'colaboradores faltaram'} em ${fmtM(ref)}${S.faltasSetor ? ' — ' + esc(S.faltasSetor) : ''}</h2><p>${C.dias != null && rh && !S.faltasSetor ? `${fmtN(C.dias)} dias de ausência no mês, em média ${(C.dias / (C.pessoasMes || 1)).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dias por colaborador que faltou. ` : ''}${varP}</p></div>
+        <div class="lead-figs"><div><div class="big">${fmtN(C.pessoasAno)}</div><div class="bigl">colaboradores que faltaram em ${C.ano} (soma dos meses — a mesma pessoa pode contar em mais de um mês)</div></div>${rh && !S.faltasSetor ? `<div><div class="big">${fmtN(C.diasAno)}</div><div class="bigl">dias de ausência em ${C.ano}</div></div>` : ''}</div></div>
       <div class="kpis">
-        ${S.kpi('Colaboradores com falta', fmtN(C.pessoasMes), varP || fmtM(ref), 'bad')}
+        ${S.kpi('Colaboradores que faltaram', fmtN(C.pessoasMes), varP || fmtM(ref), 'bad')}
         ${rh && !S.faltasSetor ? S.kpi('Dias de ausência', fmtN(C.dias), fmtM(ref), 'warn') : ''}
         ${rh && !S.faltasSetor && C.dias != null && C.pessoasMes ? S.kpi('Dias por colaborador que faltou', (C.dias / C.pessoasMes).toLocaleString('pt-BR', { maximumFractionDigits: 1 }), 'média do mês') : ''}
-        ${S.kpi('Média mensal no ano', C.mediaMensal == null ? '—' : C.mediaMensal.toLocaleString('pt-BR', { maximumFractionDigits: 1 }), `colaboradores com falta por mês em ${C.ano}`)}
+        ${S.kpi('Média mensal no ano', C.mediaMensal == null ? '—' : C.mediaMensal.toLocaleString('pt-BR', { maximumFractionDigits: 1 }), `colaboradores que faltaram, por mês, em ${C.ano}`)}
         ${rh && !S.faltasSetor && C.ativos ? S.kpi('A cada 100 colaboradores', (100 * C.pessoasMes / C.ativos).toLocaleString('pt-BR', { maximumFractionDigits: 1 }), `faltaram no mês (${fmtN(C.ativos)} ativos — Indicadores de RH)`, 'blue') : ''}
       </div>
       <div class="grid2">
-        ${card('Evolução mensal', '<div class="fig"><canvas id="fEvo"></canvas></div>', rh && !S.faltasSetor ? 'Barras: colaboradores com falta. Linha: dias de ausência no mês (empresa).' : '')}
-        ${card(`Setores com mais faltas em ${C.ano}`, rank.length ? S.hbars(rank.map(r => ({ ...r, c: S.C.bad, lab: `${r.v} · ${pct(r.v, totRank, 0)}` }))) : '<div class="empty">Sem faltas no período.</div>', `Acumulado de jan a ${fmtM(ref)}.`)}
+        ${card('Evolução mensal', '<div class="fig"><canvas id="fEvo"></canvas></div>', rh && !S.faltasSetor ? 'Barras: colaboradores que faltaram. Linha: dias de ausência no mês (empresa).' : '')}
+        ${card(`Setores com mais colaboradores que faltaram em ${C.ano}`, rank.length ? S.hbars(rank.map(r => ({ ...r, c: S.C.bad, lab: `${r.v} · ${pct(r.v, totRank, 0)}` }))) : '<div class="empty">Nenhum colaborador faltou no período.</div>', `Acumulado de jan a ${fmtM(ref)}.`)}
       </div>
-      ${card('Faltas por setor e mês', '<div class="tbl-wrap"><table id="fMat"></table></div>', 'Quanto mais escura a célula, maior o número de colaboradores com falta. Zero = nenhuma falta registrada.')}`;
+      ${card('Colaboradores que faltaram, por setor e mês', '<div class="tbl-wrap"><table id="fMat"></table></div>', 'Quanto mais escura a célula, maior o número de colaboradores que faltaram. Zero = nenhum colaborador faltou.')}`;
     bind();
     if (S.faltasForm) formulario($('#fForm'));
     // gráfico
     const mm = ms.filter(m => m <= ref);
-    const ds = [{ label: 'Colaboradores com falta', data: mm.map(m => soma(C.L.filter(o => o.mes === m), o => o.pessoas)), backgroundColor: S.C.bad, borderRadius: 4 }];
+    const ds = [{ label: 'Colaboradores que faltaram', data: mm.map(m => soma(C.L.filter(o => o.mes === m), o => o.pessoas)), backgroundColor: S.C.bad, borderRadius: 4 }];
     if (rh && !S.faltasSetor && F.mes.length) ds.unshift({ type: 'line', label: 'Dias de ausência', data: mm.map(m => { const x = F.mes.find(o => o.mes === m); return x ? x.dias_ausencia : null; }), borderColor: S.C.navy, backgroundColor: S.C.navy, yAxisID: 'y2', tension: .25 });
     S.chart($('#fEvo'), { type: 'bar', data: { labels: mm.map(fmtM), datasets: ds }, options: { scales: Object.assign({ y: S.axis(), x: { grid: { display: false } } }, ds.length > 1 ? { y2: { position: 'right', beginAtZero: true, grid: { display: false } } } : {}) } });
     // matriz com intensidade
@@ -91,11 +91,11 @@ function formulario(el) {
     const atual = Object.fromEntries(F.setor.filter(o => o.mes === mes).map(o => [o.setor, o.pessoas]));
     const m0 = F.mes.find(o => o.mes === mes);
     const existe = Object.keys(atual).length || m0;
-    el.innerHTML = `<div class="card" style="border:2px solid var(--blue)"><div class="ch"><h3>Lançar faltas</h3><span class="small muted">${existe ? '<span class="pill p-warn">Este mês já tem lançamento — os valores abaixo serão substituídos</span>' : '<span class="pill p-blue">Mês sem lançamento</span>'}</span></div>
+    el.innerHTML = `<div class="card" style="border:2px solid var(--blue)"><div class="ch"><h3>Lançar faltas injustificadas</h3><span class="small muted">${existe ? '<span class="pill p-warn">Este mês já tem lançamento — os valores abaixo serão substituídos</span>' : '<span class="pill p-blue">Mês sem lançamento</span>'}</span></div>
       <div class="row"><div class="f"><label for="lfMes">Mês</label><input type="month" id="lfMes" class="inp" style="width:180px" value="${mes}"></div>
         <div class="f"><label for="lfDias">Dias de ausência no mês (empresa)</label><input type="number" min="0" step="1" id="lfDias" class="inp" style="width:200px" value="${m0 && m0.dias_ausencia != null ? m0.dias_ausencia : ''}"></div>
         <div class="f" style="flex:1"><label for="lfObs">Observação (opcional)</label><input id="lfObs" class="inp" value="${esc((m0 && m0.obs) || '')}"></div></div>
-      <p class="small" style="margin:8px 0 4px"><b>Colaboradores com falta por setor</b> — deixe 0 nos setores sem faltas. Total: <b id="lfTot">0</b></p>
+      <p class="small" style="margin:8px 0 4px"><b>Quantidade de colaboradores que faltaram, por setor</b> — conte cada pessoa uma vez no mês; deixe 0 nos setores em que ninguém faltou. Total: <b id="lfTot">0</b></p>
       <div class="setgrid" id="lfGrid">${todos.map(s => `<label class="check" style="align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line2)"><span class="small">${esc(s)}</span><input type="number" min="0" step="1" data-s="${esc(s)}" value="${atual[s] != null ? atual[s] : 0}" style="width:70px;height:34px;border:1px solid var(--line);border-radius:6px;padding:0 8px;text-align:right"></label>`).join('')}</div>
       <div class="row" style="margin-top:8px"><input id="lfNovo" class="inp" placeholder="Incluir outro setor…" style="max-width:300px" list="lfLista"><datalist id="lfLista">${todos.map(s => `<option value="${esc(s)}">`).join('')}</datalist><button class="btn sm" id="lfAdd">Incluir setor</button></div>
       <div class="row" style="margin-top:12px"><button class="btn primary" id="lfSalvar">Salvar lançamento</button><button class="btn" id="lfCancel">Cancelar</button><span class="small muted" id="lfMsg"></span></div></div>`;
@@ -115,7 +115,7 @@ function formulario(el) {
       try {
         await S.api.gravarFaltasSetor(rows);
         await S.api.gravarFaltasMes([{ mes, dias_ausencia: dias === '' ? null : parseInt(dias, 10), obs: $('#lfObs', el).value.trim() || null, por, atualizado_em: new Date().toISOString() }]);
-        await S.carregarFaltas(); S.faltasRef = mes; S.faltasForm = false; S.faltasFormMes = null; S.toast(`Faltas de ${fmtM(mes)} salvas.`); S.render();
+        await S.carregarFaltas(); S.faltasRef = mes; S.faltasForm = false; S.faltasFormMes = null; S.toast(`Lançamento de ${fmtM(mes)} salvo.`); S.render();
       } catch (e) { console.error(e); b.disabled = false; msg.textContent = 'Falha ao salvar: ' + (e.message || e); }
     };
   };
@@ -139,17 +139,17 @@ S.lerFaltasPlanilha = (wb, XLSX, aliases) => {
 S.MODELOS.faltas = () => {
   const F = S.faltas || { setor: [], mes: [] }; const ms = meses(F); if (!ms.length) throw new Error('Nenhuma falta lançada.');
   const ref = S.faltasRef || ms[ms.length - 1]; const C = S.faltasCalc(F, ref, S.faltasSetor); const rh = S.perfil === 'rh';
-  const R = new S.Rpt('Relatório de Faltas', `Mês de referência: ${fmtM(ref)}${S.faltasSetor ? ' · Setor: ' + S.faltasSetor : ''}${rh ? '' : ' · Setor(es) do gestor'}`);
+  const R = new S.Rpt('Relatório de Faltas Injustificadas', `Mês de referência: ${fmtM(ref)}${S.faltasSetor ? ' · Setor: ' + S.faltasSetor : ''}${rh ? '' : ' · Setor(es) do gestor'}`);
   R.h2('Resumo');
-  R.kpis([['Colaboradores com falta no mês', fmtN(C.pessoasMes)], ...(rh && !S.faltasSetor ? [['Dias de ausência no mês', fmtN(C.dias)], ['Dias de ausência no ano', fmtN(C.diasAno)]] : []), ['Colaboradores com falta no ano', fmtN(C.pessoasAno), 'soma dos meses'], ['Média mensal no ano', C.mediaMensal == null ? '-' : C.mediaMensal.toLocaleString('pt-BR', { maximumFractionDigits: 1 })]]);
-  R.para('Colaboradores com falta = pessoas do setor que faltaram no mês. Dias de ausência = total de dias faltados no mês na empresa.', 8.5, [110, 122, 135]);
+  R.kpis([['Colaboradores que faltaram no mês', fmtN(C.pessoasMes)], ...(rh && !S.faltasSetor ? [['Dias de ausência no mês', fmtN(C.dias)], ['Dias de ausência no ano', fmtN(C.diasAno)]] : []), ['Colaboradores que faltaram no ano', fmtN(C.pessoasAno), 'soma dos meses'], ['Média mensal no ano', C.mediaMensal == null ? '-' : C.mediaMensal.toLocaleString('pt-BR', { maximumFractionDigits: 1 })]]);
+  R.para('Colaboradores que faltaram = quantidade de colaboradores do setor com falta injustificada no mês (cada pessoa conta uma vez no mês). Na soma do ano, a mesma pessoa pode contar em mais de um mês. Dias de ausência = total de ausências (dias) no mês, na empresa.', 8.5, [110, 122, 135]);
   const mm = ms.filter(m => m <= ref && m.slice(0, 4) === C.ano);
   R.h2('Evolução mensal');
-  R.table(['Mês', 'Colaboradores com falta', ...(rh && !S.faltasSetor ? ['Dias de ausência'] : [])], mm.map(m => [fmtM(m), soma(C.L.filter(o => o.mes === m), o => o.pessoas), ...(rh && !S.faltasSetor ? [fmtN((F.mes.find(o => o.mes === m) || {}).dias_ausencia)] : [])]));
-  R.h2('Faltas por setor e mês');
+  R.table(['Mês', 'Colaboradores que faltaram', ...(rh && !S.faltasSetor ? ['Dias de ausência'] : [])], mm.map(m => [fmtM(m), soma(C.L.filter(o => o.mes === m), o => o.pessoas), ...(rh && !S.faltasSetor ? [fmtN((F.mes.find(o => o.mes === m) || {}).dias_ausencia)] : [])]));
+  R.h2('Colaboradores que faltaram, por setor e mês');
   const sets = uniq(C.L.map(o => o.setor)); const tot = s => soma(C.L.filter(o => o.setor === s && mm.includes(o.mes)), o => o.pessoas);
   R.table(['Setor', ...mm.map(fmtM), 'Total'], sets.sort((a, b) => tot(b) - tot(a)).map(s => [s, ...mm.map(m => soma(C.L.filter(o => o.mes === m && o.setor === s), o => o.pessoas)), tot(s)]), { styles: { fontSize: 7, cellPadding: 1.1 } });
-  return { R, nome: `Faltas - ${fmtM(ref).replace('/', '-')} - ${S.hoje()}.pdf` };
+  return { R, nome: `Faltas injustificadas - ${fmtM(ref).replace('/', '-')} - ${S.hoje()}.pdf` };
 };
 
 // ---------- insights ----------
@@ -159,8 +159,8 @@ S.insights = L => {
   const ms = meses(F); const ref = ms[ms.length - 1]; const C = S.faltasCalc(F, ref, '');
   const rank = [...by(C.L.filter(o => o.mes.slice(0, 4) === C.ano), o => o.setor).entries()].map(([s, a]) => ({ s, v: soma(a, o => o.pessoas) })).sort((a, b) => b.v - a.v);
   const tot = soma(rank, r => r.v);
-  if (tot) out.push({ nivel: 'warn', titulo: 'Setores com mais faltas no ano', evid: rank.slice(0, 3).map(r => `<b>${esc(r.s)}</b>: ${r.v} (${pct(r.v, tot, 0)})`).join('<br>') + `<br><span class="small muted">Os 3 somam ${pct(soma(rank.slice(0, 3), r => r.v), tot, 0)} das ${tot} faltas de ${C.ano}.</span>`, sug: 'Investigar com as lideranças desses setores os motivos das faltas (escala, transporte, clima, saúde) antes de definir ações.' });
-  if (C.mediaMensal && C.pessoasMes > C.mediaMensal * 1.2) out.push({ nivel: 'bad', titulo: `Faltas acima da média em ${fmtM(ref)}`, evid: `${C.pessoasMes} colaboradores com falta, contra média de ${C.mediaMensal.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} por mês em ${C.ano}.`, sug: 'Verificar quais setores puxaram a alta no mês (matriz da página Faltas).' });
+  if (tot) out.push({ nivel: 'warn', titulo: 'Setores com mais colaboradores que faltaram no ano', evid: rank.slice(0, 3).map(r => `<b>${esc(r.s)}</b>: ${r.v} (${pct(r.v, tot, 0)})`).join('<br>') + `<br><span class="small muted">Os 3 somam ${pct(soma(rank.slice(0, 3), r => r.v), tot, 0)} do total de ${tot} (soma mensal de colaboradores que faltaram em ${C.ano}).</span>`, sug: 'Investigar com as lideranças desses setores os motivos das faltas (escala, transporte, clima, saúde) antes de definir ações.' });
+  if (C.mediaMensal && C.pessoasMes > C.mediaMensal * 1.2) out.push({ nivel: 'bad', titulo: `Mais colaboradores faltando que a média em ${fmtM(ref)}`, evid: `${C.pessoasMes} colaboradores faltaram, contra média de ${C.mediaMensal.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} por mês em ${C.ano}.`, sug: 'Verificar quais setores puxaram a alta no mês (tabela da página Faltas injustificadas).' });
   return out;
 };
 })();
